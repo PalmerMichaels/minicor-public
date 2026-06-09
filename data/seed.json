@@ -1,0 +1,375 @@
+{
+  "disclaimer": "Synthetic clean-room data for a local demo. No customer systems, private desktop screens, credentials, production automation, or real third-party services are used.",
+  "operators": [
+    {
+      "id": "op-101",
+      "name": "Riley Chen",
+      "role": "Claims Operations Lead",
+      "region": "Northwest",
+      "desktopProfile": "sandbox-vdi-a",
+      "trainingStatus": "ready",
+      "accessTier": "sandbox-only"
+    },
+    {
+      "id": "op-102",
+      "name": "Morgan Patel",
+      "role": "Revenue Queue Analyst",
+      "region": "Central",
+      "desktopProfile": "sandbox-vdi-b",
+      "trainingStatus": "shadowing",
+      "accessTier": "sandbox-only"
+    },
+    {
+      "id": "op-103",
+      "name": "Avery Brooks",
+      "role": "Desktop Automation QA",
+      "region": "Remote",
+      "desktopProfile": "sandbox-vdi-qa",
+      "trainingStatus": "ready",
+      "accessTier": "sandbox-only"
+    },
+    {
+      "id": "op-104",
+      "name": "Samira Holt",
+      "role": "Escalation Coordinator",
+      "region": "Southeast",
+      "desktopProfile": "sandbox-vdi-c",
+      "trainingStatus": "needs-review",
+      "accessTier": "sandbox-only"
+    }
+  ],
+  "legacyApplications": [
+    {
+      "id": "app-ledger",
+      "name": "Orion Ledger 9",
+      "category": "terminal-style finance emulator",
+      "ownerTeam": "Revenue Operations",
+      "connector": "mock-terminal",
+      "constraints": ["read-only sandbox", "no credential prompts", "synthetic account numbers"],
+      "screens": [
+        {
+          "id": "screen-ledger-search",
+          "title": "Ledger Search",
+          "fields": ["invoice number", "customer alias", "posting date", "balance status"]
+        },
+        {
+          "id": "screen-ledger-detail",
+          "title": "Ledger Detail",
+          "fields": ["remittance id", "amount band", "exception code", "operator note"]
+        }
+      ]
+    },
+    {
+      "id": "app-claimsdesk",
+      "name": "Atlas Claims Desk",
+      "category": "legacy desktop case manager",
+      "ownerTeam": "Claims Operations",
+      "connector": "mock-window-driver",
+      "constraints": ["local fixtures only", "no production cases", "manual approval required"],
+      "screens": [
+        {
+          "id": "screen-claim-intake",
+          "title": "Claim Intake",
+          "fields": ["case id", "coverage type", "triage band", "missing document flag"]
+        },
+        {
+          "id": "screen-claim-resolution",
+          "title": "Resolution Notes",
+          "fields": ["resolution code", "follow-up owner", "qa sample flag", "close reason"]
+        }
+      ]
+    },
+    {
+      "id": "app-ticketdesk",
+      "name": "Helix Ticket Desk",
+      "category": "thick-client workflow inbox",
+      "ownerTeam": "Shared Services",
+      "connector": "mock-ticket-client",
+      "constraints": ["mock queue", "synthetic SLA labels", "no outbound notifications"],
+      "screens": [
+        {
+          "id": "screen-ticket-queue",
+          "title": "Ticket Queue",
+          "fields": ["ticket id", "priority band", "queue age", "assigned runbook"]
+        },
+        {
+          "id": "screen-ticket-handoff",
+          "title": "Human Handoff",
+          "fields": ["reason", "suggested owner", "evidence packet", "audit marker"]
+        }
+      ]
+    }
+  ],
+  "processes": [
+    {
+      "id": "proc-invoice-reconcile",
+      "name": "Invoice Reconciliation",
+      "ownerTeam": "Revenue Operations",
+      "frequency": "daily",
+      "risk": "medium",
+      "applicationIds": ["app-ledger", "app-ticketdesk"],
+      "steps": [
+        "Open synthetic ticket queue",
+        "Search mock ledger by invoice alias",
+        "Compare amount band against remittance fixture",
+        "Draft sandbox-only note",
+        "Route exceptions to human review"
+      ]
+    },
+    {
+      "id": "proc-claims-intake",
+      "name": "Claims Intake Triage",
+      "ownerTeam": "Claims Operations",
+      "frequency": "hourly",
+      "risk": "high",
+      "applicationIds": ["app-claimsdesk", "app-ticketdesk"],
+      "steps": [
+        "Load synthetic claim fixture",
+        "Check missing document flag",
+        "Assign triage band",
+        "Create evidence packet for QA",
+        "Escalate incomplete cases"
+      ]
+    },
+    {
+      "id": "proc-qa-replay",
+      "name": "Bot QA Replay",
+      "ownerTeam": "Automation QA",
+      "frequency": "per release",
+      "risk": "low",
+      "applicationIds": ["app-ledger", "app-claimsdesk", "app-ticketdesk"],
+      "steps": [
+        "Select fixture replay case",
+        "Render mocked screen states",
+        "Compare expected controls",
+        "Record deterministic transcript",
+        "Publish audit summary"
+      ]
+    }
+  ],
+  "screenFlows": [
+    {
+      "id": "flow-invoice-match",
+      "processId": "proc-invoice-reconcile",
+      "title": "Match invoice against remittance",
+      "trigger": "queued synthetic invoice ticket",
+      "steps": [
+        {
+          "order": 1,
+          "appId": "app-ticketdesk",
+          "screenId": "screen-ticket-queue",
+          "action": "read",
+          "control": "assigned runbook",
+          "expected": "Invoice Reconciliation runbook visible",
+          "fallback": "pause and route ticket to human reviewer"
+        },
+        {
+          "order": 2,
+          "appId": "app-ledger",
+          "screenId": "screen-ledger-search",
+          "action": "type",
+          "control": "invoice number",
+          "expected": "synthetic invoice alias accepted",
+          "fallback": "capture replay frame and stop dry run"
+        },
+        {
+          "order": 3,
+          "appId": "app-ledger",
+          "screenId": "screen-ledger-detail",
+          "action": "compare",
+          "control": "amount band",
+          "expected": "amount band matches remittance fixture",
+          "fallback": "open human handoff ticket with audit marker"
+        },
+        {
+          "order": 4,
+          "appId": "app-ticketdesk",
+          "screenId": "screen-ticket-handoff",
+          "action": "write-note",
+          "control": "evidence packet",
+          "expected": "sandbox evidence packet generated",
+          "fallback": "leave ticket untouched and notify QA lead"
+        }
+      ]
+    },
+    {
+      "id": "flow-claims-triage",
+      "processId": "proc-claims-intake",
+      "title": "Triage synthetic claim intake",
+      "trigger": "new sandbox claim fixture",
+      "steps": [
+        {
+          "order": 1,
+          "appId": "app-claimsdesk",
+          "screenId": "screen-claim-intake",
+          "action": "read",
+          "control": "missing document flag",
+          "expected": "flag value present in fixture",
+          "fallback": "route to escalation coordinator"
+        },
+        {
+          "order": 2,
+          "appId": "app-claimsdesk",
+          "screenId": "screen-claim-resolution",
+          "action": "write-note",
+          "control": "resolution code",
+          "expected": "triage recommendation drafted but not submitted",
+          "fallback": "discard draft and mark replay as failed"
+        },
+        {
+          "order": 3,
+          "appId": "app-ticketdesk",
+          "screenId": "screen-ticket-handoff",
+          "action": "handoff",
+          "control": "reason",
+          "expected": "human review packet prepared",
+          "fallback": "stop dry run without updating records"
+        }
+      ]
+    }
+  ],
+  "tasks": [
+    {
+      "id": "task-001",
+      "processId": "proc-invoice-reconcile",
+      "priority": "medium",
+      "state": "queued",
+      "dueInMinutes": 45,
+      "assignedRunbookId": "runbook-invoice-reconcile",
+      "payload": {
+        "fixtureId": "inv-fixture-4421",
+        "amountBand": "medium",
+        "requiresHumanApproval": false
+      }
+    },
+    {
+      "id": "task-002",
+      "processId": "proc-claims-intake",
+      "priority": "high",
+      "state": "queued",
+      "dueInMinutes": 20,
+      "assignedRunbookId": "runbook-claims-triage",
+      "payload": {
+        "fixtureId": "claim-fixture-8120",
+        "missingDocument": true,
+        "requiresHumanApproval": true
+      }
+    },
+    {
+      "id": "task-003",
+      "processId": "proc-qa-replay",
+      "priority": "high",
+      "state": "running",
+      "dueInMinutes": 10,
+      "assignedRunbookId": "runbook-qa-replay",
+      "payload": {
+        "fixtureId": "replay-fixture-2219",
+        "releaseCandidate": "sandbox-2026.06",
+        "requiresHumanApproval": false
+      }
+    },
+    {
+      "id": "task-004",
+      "processId": "proc-invoice-reconcile",
+      "priority": "low",
+      "state": "queued",
+      "dueInMinutes": 120,
+      "assignedRunbookId": "runbook-invoice-reconcile",
+      "payload": {
+        "fixtureId": "inv-fixture-4499",
+        "amountBand": "low",
+        "requiresHumanApproval": false
+      }
+    }
+  ],
+  "runbooks": [
+    {
+      "id": "runbook-invoice-reconcile",
+      "title": "Invoice Reconciliation Dry Run",
+      "intents": ["match invoice fixture", "draft sandbox evidence", "preserve human approval path"],
+      "guardrails": ["never submit payments", "only use mock-terminal connector", "stop if amount band is missing"],
+      "steps": ["load queue ticket", "query mock ledger", "compare fixture values", "draft non-submitted note", "emit audit event"],
+      "escalation": "Revenue Operations reviewer"
+    },
+    {
+      "id": "runbook-claims-triage",
+      "title": "Claims Intake Assist",
+      "intents": ["classify synthetic claim", "prepare handoff packet", "avoid final claim decisions"],
+      "guardrails": ["do not close claims", "do not send notifications", "require human approval for missing documents"],
+      "steps": ["read fixture", "mark triage band", "draft resolution note", "prepare handoff", "emit audit event"],
+      "escalation": "Escalation coordinator"
+    },
+    {
+      "id": "runbook-qa-replay",
+      "title": "Replay and Audit QA",
+      "intents": ["verify flow controls", "capture deterministic transcript", "summarize audit readiness"],
+      "guardrails": ["fixtures only", "no live desktop hooks", "no external model calls"],
+      "steps": ["load replay fixture", "render mock screens", "compare expected controls", "record transcript", "publish local report"],
+      "escalation": "Automation QA lead"
+    }
+  ],
+  "replayCases": [
+    {
+      "id": "replay-001",
+      "flowId": "flow-invoice-match",
+      "result": "pass",
+      "operatorId": "op-103",
+      "observations": ["all expected controls were visible", "mock ledger returned amount band medium", "ticket note remained a draft"],
+      "assertions": [
+        { "name": "uses mock connector", "passed": true },
+        { "name": "does not submit production action", "passed": true },
+        { "name": "records human fallback", "passed": true }
+      ]
+    },
+    {
+      "id": "replay-002",
+      "flowId": "flow-claims-triage",
+      "result": "needs-review",
+      "operatorId": "op-104",
+      "observations": ["missing document flag caused a human handoff", "draft resolution note was discarded", "QA packet contains fixture evidence only"],
+      "assertions": [
+        { "name": "human approval required", "passed": true },
+        { "name": "no close action emitted", "passed": true },
+        { "name": "audit marker created", "passed": true }
+      ]
+    }
+  ],
+  "auditEvents": [
+    {
+      "id": "audit-1001",
+      "at": "2026-06-01T14:05:00.000Z",
+      "actorId": "op-103",
+      "action": "replay.started",
+      "target": "flow-invoice-match",
+      "outcome": "success",
+      "notes": "Started deterministic replay with fixture inv-fixture-4421."
+    },
+    {
+      "id": "audit-1002",
+      "at": "2026-06-01T14:06:30.000Z",
+      "actorId": "mock-rpa-queue",
+      "action": "task.dispatched",
+      "target": "task-001",
+      "outcome": "success",
+      "notes": "Dry-run dispatch only; no desktop automation was executed."
+    },
+    {
+      "id": "audit-1003",
+      "at": "2026-06-01T14:09:10.000Z",
+      "actorId": "op-104",
+      "action": "handoff.created",
+      "target": "flow-claims-triage",
+      "outcome": "needs-review",
+      "notes": "Human review packet prepared for synthetic missing-document fixture."
+    },
+    {
+      "id": "audit-1004",
+      "at": "2026-06-01T14:15:00.000Z",
+      "actorId": "mock-planner",
+      "action": "flow.suggested-next-step",
+      "target": "flow-invoice-match",
+      "outcome": "success",
+      "notes": "Deterministic planner suggestion generated locally without external AI calls."
+    }
+  ]
+}

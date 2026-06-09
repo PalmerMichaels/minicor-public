@@ -1,0 +1,29 @@
+{
+  "name": "minicor-public",
+  "version": "1.0.0",
+  "description": "Clean-room TypeScript demo of a mocked legacy-desktop RPA operations platform using synthetic data only.",
+  "main": "dist/src/index.js",
+  "bin": {
+    "legacyops-lab": "dist/src/index.js"
+  },
+  "scripts": {
+    "build": "tsc",
+    "demo": "npm run build && node dist/src/index.js demo",
+    "start": "node dist/src/index.js demo",
+    "test": "npm run build && node --test dist/tests/*.test.js",
+    "validate": "npm run build && node --test dist/tests/*.test.js && node dist/src/index.js validate"
+  },
+  "keywords": [
+    "clean-room",
+    "rpa",
+    "legacy-desktop",
+    "typescript",
+    "mocked-integrations"
+  ],
+  "author": "",
+  "license": "MIT",
+  "devDependencies": {
+    "@types/node": "^20.14.8",
+    "typescript": "^5.5.2"
+  }
+}
